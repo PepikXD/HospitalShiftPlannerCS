@@ -1,0 +1,207 @@
+{
+  "hospital_name": "VU3 - Kvalifikace a vztahy mezi lékaři",
+  "days_count": 7,
+  "start_weekday": 0,
+  "weekday_day_doctors": 2,
+  "weekend_day_doctors": 2,
+  "weekday_night_doctors": 2,
+  "weekend_night_doctors": 2,
+  "daily_demand_overrides": {},
+  "max_one_shift_per_day": true,
+  "forbid_day_after_night": false,
+  "worker_count": 4,
+  "search_mode": "LIMIT",
+  "solution_limit": 10,
+  "timeout_seconds": 15.0,
+  "doctors": [
+    {
+      "name": "Adam",
+      "qualifications": ["chirurgie"],
+      "min_shifts_total": 0,
+      "max_shifts_total": null,
+      "min_shifts_per_week": 0,
+      "max_shifts_per_week": null,
+      "min_day_shifts_per_week": 0,
+      "min_night_shifts_per_week": 0,
+      "max_consecutive_days": null,
+      "max_consecutive_nights": null,
+      "schedule_grid": [
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"}
+      ]
+    },
+    {
+      "name": "Barbora",
+      "qualifications": ["chirurgie"],
+      "min_shifts_total": 0,
+      "max_shifts_total": null,
+      "min_shifts_per_week": 0,
+      "max_shifts_per_week": null,
+      "min_day_shifts_per_week": 0,
+      "min_night_shifts_per_week": 0,
+      "max_consecutive_days": null,
+      "max_consecutive_nights": null,
+      "schedule_grid": [
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"}
+      ]
+    },
+    {
+      "name": "Cyril",
+      "qualifications": ["chirurgie"],
+      "min_shifts_total": 0,
+      "max_shifts_total": null,
+      "min_shifts_per_week": 0,
+      "max_shifts_per_week": null,
+      "min_day_shifts_per_week": 0,
+      "min_night_shifts_per_week": 0,
+      "max_consecutive_days": null,
+      "max_consecutive_nights": null,
+      "schedule_grid": [
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"}
+      ]
+    },
+    {
+      "name": "David",
+      "qualifications": [],
+      "min_shifts_total": 0,
+      "max_shifts_total": null,
+      "min_shifts_per_week": 0,
+      "max_shifts_per_week": null,
+      "min_day_shifts_per_week": 0,
+      "min_night_shifts_per_week": 0,
+      "max_consecutive_days": null,
+      "max_consecutive_nights": null,
+      "schedule_grid": [
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"}
+      ]
+    },
+    {
+      "name": "Eva",
+      "qualifications": [],
+      "min_shifts_total": 0,
+      "max_shifts_total": null,
+      "min_shifts_per_week": 0,
+      "max_shifts_per_week": null,
+      "min_day_shifts_per_week": 0,
+      "min_night_shifts_per_week": 0,
+      "max_consecutive_days": null,
+      "max_consecutive_nights": null,
+      "schedule_grid": [
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "UNAVAILABLE", "NIGHT": "UNAVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "UNAVAILABLE", "NIGHT": "UNAVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"}
+      ]
+    },
+    {
+      "name": "Filip",
+      "qualifications": [],
+      "min_shifts_total": 0,
+      "max_shifts_total": null,
+      "min_shifts_per_week": 0,
+      "max_shifts_per_week": null,
+      "min_day_shifts_per_week": 0,
+      "min_night_shifts_per_week": 0,
+      "max_consecutive_days": null,
+      "max_consecutive_nights": null,
+      "schedule_grid": [
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "UNAVAILABLE", "NIGHT": "UNAVAILABLE"},
+        {"DAY": "UNAVAILABLE", "NIGHT": "UNAVAILABLE"}
+      ]
+    },
+    {
+      "name": "Gabriela",
+      "qualifications": ["chirurgie", "intenzivní medicína"],
+      "min_shifts_total": 0,
+      "max_shifts_total": null,
+      "min_shifts_per_week": 0,
+      "max_shifts_per_week": null,
+      "min_day_shifts_per_week": 0,
+      "min_night_shifts_per_week": 0,
+      "max_consecutive_days": null,
+      "max_consecutive_nights": 1,
+      "schedule_grid": [
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"}
+      ]
+    },
+    {
+      "name": "Hana",
+      "qualifications": ["anesteziologie"],
+      "min_shifts_total": 0,
+      "max_shifts_total": null,
+      "min_shifts_per_week": 0,
+      "max_shifts_per_week": null,
+      "min_day_shifts_per_week": 0,
+      "min_night_shifts_per_week": 0,
+      "max_consecutive_days": null,
+      "max_consecutive_nights": null,
+      "schedule_grid": [
+        {"DAY": "AVAILABLE", "NIGHT": "UNAVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "UNAVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "UNAVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "UNAVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "UNAVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "UNAVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "UNAVAILABLE"}
+      ]
+    }
+  ],
+  "qualification_requirements": [
+    {
+      "qualification": "chirurgie",
+      "min_count": 1,
+      "shift_scope": "ALL"
+    }
+  ],
+  "pair_rules": [
+    {
+      "rule_type": "TOGETHER_WITH_ANY",
+      "doctor_a": "David",
+      "target_doctors": ["Adam", "Gabriela"],
+      "day_scope": "ALWAYS"
+    },
+    {
+      "rule_type": "NEVER_TOGETHER",
+      "doctor_a": "Barbora",
+      "target_doctors": ["Cyril"],
+      "day_scope": "ALWAYS"
+    }
+  ]
+}

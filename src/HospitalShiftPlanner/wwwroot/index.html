@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Plánování směn v malé nemocnici (C# / .NET 8)</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div>
+        <h1>Plánování směn v malé nemocnici</h1>
+        <p class="subtitle">C# (.NET 8.0) • Paralelní řešič • Funguje na každém zařízení</p>
+      </div>
+      <div class="status-pill" id="global-status-pill">Připraveno (IDLE)</div>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab-btn active" data-tab="setup">1. Zadání a lékaři</button>
+    <button class="tab-btn" data-tab="execution">2. Výpočet a řízení</button>
+    <button class="tab-btn" data-tab="results">3. Nalezené rozpisy</button>
+    <button class="tab-btn" data-tab="logs">4. Historie a analýza logů</button>
+  </nav>
+
+  <main class="container">
+    <!-- TAB 1: SETUP -->
+    <section id="tab-setup" class="tab-panel active">
+      <div class="card toolbar">
+        <div class="field-inline">
+          <label for="scenario-select">Ukázkový scénář:</label>
+          <select id="scenario-select"></select>
+          <button class="btn btn-primary" id="btn-load-scenario">Načíst scénář</button>
+        </div>
+        <div class="field-inline">
+          <label class="btn btn-secondary" for="json-file-input">Načíst JSON</label>
+          <input type="file" id="json-file-input" accept=".json" hidden>
+          <button class="btn btn-secondary" id="btn-download-config">Uložit JSON</button>
+          <button class="btn btn-secondary" id="btn-validate">Ověřit zadání</button>
+          <button class="btn btn-success" id="btn-goto-run">Spustit výpočet &raquo;</button>
+        </div>
+      </div>
+
+      <div id="setup-warnings" class="alert-box hidden"></div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Parametry oddělení a období</h2>
+          <div class="form-grid">
+            <label>Název oddělení <input type="text" id="cfg-hospital-name"></label>
+            <label>Počet dnů (1–90) <input type="number" id="cfg-days-count" min="1" max="90" value="7"></label>
+            <label>Počáteční den v týdnu
+              <select id="cfg-start-weekday">
+                <option value="0">Pondělí</option>
+                <option value="1">Úterý</option>
+                <option value="2">Středa</option>
+                <option value="3">Čtvrtek</option>
+                <option value="4">Pátek</option>
+                <option value="5">Sobota</option>
+                <option value="6">Neděle</option>
+              </select>
+            </label>
+            <label>Všední dny – denní <input type="number" id="cfg-wd-day" min="0" value="1"></label>
+            <label>Všední dny – noční <input type="number" id="cfg-wd-night" min="0" value="1"></label>
+            <label>Víkendy – denní <input type="number" id="cfg-we-day" min="0" value="1"></label>
+            <label>Víkendy – noční <input type="number" id="cfg-we-night" min="0" value="1"></label>
+          </div>
+          <div class="checkbox-row">
+            <label><input type="checkbox" id="cfg-max-one" checked> Max. 1 směna denně</label>
+            <label><input type="checkbox" id="cfg-forbid-dan" checked> Zákaz denní směny po noční</label>
+          </div>
+
+          <h3>Požadavky na atestace</h3>
+          <div id="qual-list" class="chip-list"></div>
+          <div class="inline-add">
+            <input type="text" id="new-qual-name" placeholder="Název atestace (např. chirurgie)">
+            <input type="number" id="new-qual-min" min="1" value="1" style="width:72px">
+            <select id="new-qual-scope">
+              <option value="ALL">Vše</option>
+              <option value="DAY">Denní</option>
+              <option value="NIGHT">Noční</option>
+            </select>
+            <button class="btn btn-secondary" id="btn-add-qual">Přidat</button>
+          </div>
+
+          <h3>Párová pravidla mezi lékaři</h3>
+          <div id="pair-list" class="chip-list"></div>
+          <div class="inline-add">
+            <select id="new-pair-type">
+              <option value="NEVER_TOGETHER">Nesmí spolu</option>
+              <option value="TOGETHER_WITH_ANY">Musí s jedním z</option>
+            </select>
+            <input type="text" id="new-pair-a" placeholder="Lékař A">
+            <input type="text" id="new-pair-targets" placeholder="Cíloví (čárkou)">
+            <select id="new-pair-scope">
+              <option value="ALWAYS">Vždy</option>
+              <option value="WEEKDAYS">Po–Pá</option>
+              <option value="WEEKENDS">So–Ne</option>
+            </select>
+            <button class="btn btn-secondary" id="btn-add-pair">Přidat</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header-row">
+            <h2>Lékaři a paměť profilů</h2>
+            <div class="field-inline">
+              <button class="btn btn-secondary" id="btn-add-doctor">+ Přidat lékaře</button>
+              <button class="btn btn-secondary" id="btn-save-profiles">Uložit profily</button>
+            </div>
+          </div>
+
+          <div class="profile-bar">
+            <select id="saved-profiles-select"></select>
+            <button class="btn btn-secondary" id="btn-load-profile">Načíst z paměti</button>
+            <label class="small-check"><input type="checkbox" id="chk-auto-remember" checked> Auto-uložit při startu</label>
+          </div>
+
+          <div class="doctor-layout">
+            <div class="doctor-list-panel">
+              <ul id="doctor-list"></ul>
+            </div>
+            <div class="doctor-editor" id="doctor-editor">
+              <div class="form-grid">
+                <label>Jméno lékaře <input type="text" id="doc-name"></label>
+                <label>Atestace (čárkou) <input type="text" id="doc-quals"></label>
+                <label>Min. celkem <input type="number" id="doc-min-tot" min="0" value="0"></label>
+                <label>Max. celkem <input type="number" id="doc-max-tot" min="0" placeholder="bez limitu"></label>
+                <label>Min. / týden <input type="number" id="doc-min-wk" min="0" value="0"></label>
+                <label>Max. / týden <input type="number" id="doc-max-wk" min="0" placeholder="bez limitu"></label>
+                <label>Min. denní / týden <input type="number" id="doc-min-dw" min="0" value="0"></label>
+                <label>Min. noční / týden <input type="number" id="doc-min-nw" min="0" value="0"></label>
+                <label>Max. dnů v řadě <input type="number" id="doc-max-cd" min="0" placeholder="bez limitu"></label>
+                <label>Max. nočních v řadě <input type="number" id="doc-max-cn" min="0" placeholder="bez limitu"></label>
+              </div>
+              <div class="preset-row">
+                <button class="btn btn-xs" id="btn-preset-all">Vše dostupné</button>
+                <button class="btn btn-xs" id="btn-preset-day">Jen denní</button>
+                <button class="btn btn-xs" id="btn-preset-night">Jen noční</button>
+                <button class="btn btn-xs" id="btn-preset-noweekend">Bez víkendů</button>
+                <button class="btn btn-xs btn-danger" id="btn-remove-doctor">Odebrat lékaře</button>
+              </div>
+              <p class="hint">Kliknutím přepínáte: <span class="badge avail">Dostupný</span> &rarr; <span class="badge unavail">Nedostupný</span> &rarr; <span class="badge pref">Preferuje</span></p>
+              <div class="grid-scroll">
+                <table class="avail-table" id="doc-grid-table"></table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: EXECUTION -->
+    <section id="tab-execution" class="tab-panel">
+      <div class="card">
+        <h2>Parametry paralelního výpočtu</h2>
+        <div class="toolbar">
+          <label>Počet worker vláken: <input type="number" id="exec-workers" min="1" max="32" value="4" style="width:72px"></label>
+          <label>Režim hledání:
+            <select id="exec-mode">
+              <option value="UNLIMITED">BEZ OMEZENÍ</option>
+              <option value="LIMIT">LIMIT N</option>
+              <option value="TIMEOUT">TIMEOUT X (s)</option>
+            </select>
+          </label>
+          <label id="exec-param-label">Parametr: <input type="number" id="exec-param" step="0.5" value="10" style="width:96px"></label>
+        </div>
+        <div class="control-buttons">
+          <button class="btn btn-success" id="btn-start">Spustit generování</button>
+          <button class="btn btn-warning" id="btn-pause" disabled>Pozastavit</button>
+          <button class="btn btn-primary" id="btn-resume" disabled>Obnovit</button>
+          <button class="btn btn-secondary" id="btn-restart">Restartovat s aktuální konfigurací</button>
+          <button class="btn btn-danger" id="btn-stop" disabled>Zastavit</button>
+        </div>
+      </div>
+
+      <div id="exec-warnings" class="alert-box hidden"></div>
+
+      <div class="metrics-grid">
+        <div class="metric-card"><span class="metric-label">Stav</span><strong id="m-state">Připraveno (IDLE)</strong></div>
+        <div class="metric-card"><span class="metric-label">Uplynulý čas</span><strong id="m-elapsed">0.00 s</strong></div>
+        <div class="metric-card"><span class="metric-label">Nalezené rozpisy</span><strong id="m-found">0</strong></div>
+        <div class="metric-card"><span class="metric-label">Prohledané větve</span><strong id="m-branches">0</strong></div>
+        <div class="metric-card"><span class="metric-label">Úlohy (hotové / celkem)</span><strong id="m-tasks">0 / 0</strong></div>
+        <div class="metric-card"><span class="metric-label">Deník událostí</span><strong id="m-log">-</strong></div>
+      </div>
+
+      <div class="card">
+        <h2>Stav worker vláken</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Worker #</th><th>Thread ID</th><th>Stav</th><th>Úloha</th><th>Větve</th><th>Nalezeno</th></tr>
+            </thead>
+            <tbody id="workers-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: RESULTS -->
+    <section id="tab-results" class="tab-panel">
+      <div class="card toolbar">
+        <div class="field-inline">
+          <button class="btn btn-secondary" id="btn-res-first">&laquo;</button>
+          <button class="btn btn-secondary" id="btn-res-prev">&lsaquo;</button>
+          <strong id="res-nav-label">Rozpis 0 z 0</strong>
+          <button class="btn btn-secondary" id="btn-res-next">&rsaquo;</button>
+          <button class="btn btn-secondary" id="btn-res-last">&raquo;</button>
+          <span class="score-pill" id="res-score-label">Skóre preferencí: -</span>
+        </div>
+        <div class="field-inline">
+          <button class="btn btn-secondary" id="btn-res-refresh">Načíst výsledky</button>
+          <a class="btn btn-primary" href="/api/export/html" target="_blank">Exportovat HTML (pro lékaře)</a>
+          <a class="btn btn-secondary" href="/api/export/json" download="rozpisy_smen.json">Exportovat JSON</a>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Kalendář obsazení směn</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Den</th><th>Den v týdnu</th><th>Denní směna (12h)</th><th>Noční směna (12h)</th></tr></thead>
+              <tbody id="res-calendar-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Souhrn služeb podle lékařů</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Lékař</th><th>Atestace</th><th>Denní</th><th>Noční</th><th>Celkem</th></tr></thead>
+              <tbody id="res-workload-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: LOGS -->
+    <section id="tab-logs" class="tab-panel">
+      <div class="card toolbar">
+        <div class="field-inline">
+          <label for="log-select">Vyberte deník běhu:</label>
+          <select id="log-select"></select>
+          <button class="btn btn-primary" id="btn-analyze-log">Analyzovat</button>
+          <button class="btn btn-secondary" id="btn-refresh-logs">Obnovit seznam</button>
+        </div>
+      </div>
+      <div id="log-banner" class="alert-box hidden"></div>
+      <div class="grid-2">
+        <div class="card">
+          <h2>Statistiky workerů</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Worker</th><th>Převzaté</th><th>Dokončené</th><th>Nalezeno</th><th>Pauzy</th><th>Ukončen</th></tr></thead>
+              <tbody id="log-workers-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Události běhu (posledních 200)</h2>
+          <div class="table-wrap events-scroll">
+            <table>
+              <thead><tr><th>Čas</th><th>Aktér</th><th>Událost</th><th>Detaily</th></tr></thead>
+              <tbody id="log-events-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

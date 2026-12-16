@@ -1,0 +1,52 @@
+{
+  "hospital_name": "VO1 - Jednoduché plánování",
+  "days_count": 2,
+  "start_weekday": 0,
+  "weekday_day_doctors": 1,
+  "weekend_day_doctors": 1,
+  "weekday_night_doctors": 1,
+  "weekend_night_doctors": 1,
+  "daily_demand_overrides": {},
+  "max_one_shift_per_day": true,
+  "forbid_day_after_night": false,
+  "worker_count": 4,
+  "search_mode": "UNLIMITED",
+  "solution_limit": 10,
+  "timeout_seconds": 10.0,
+  "doctors": [
+    {
+      "name": "Adam",
+      "qualifications": [],
+      "min_shifts_total": 0,
+      "max_shifts_total": null,
+      "min_shifts_per_week": 0,
+      "max_shifts_per_week": null,
+      "min_day_shifts_per_week": 0,
+      "min_night_shifts_per_week": 0,
+      "max_consecutive_days": null,
+      "max_consecutive_nights": null,
+      "schedule_grid": [
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"}
+      ]
+    },
+    {
+      "name": "Barbora",
+      "qualifications": [],
+      "min_shifts_total": 0,
+      "max_shifts_total": null,
+      "min_shifts_per_week": 0,
+      "max_shifts_per_week": null,
+      "min_day_shifts_per_week": 0,
+      "min_night_shifts_per_week": 0,
+      "max_consecutive_days": null,
+      "max_consecutive_nights": null,
+      "schedule_grid": [
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"},
+        {"DAY": "AVAILABLE", "NIGHT": "AVAILABLE"}
+      ]
+    }
+  ],
+  "qualification_requirements": [],
+  "pair_rules": []
+}

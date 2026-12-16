@@ -1,0 +1,22 @@
+# .NET / C# build outputs
+bin/Debug/
+bin/Release/
+obj/
+src/**/bin/
+src/**/obj/
+tests/**/bin/
+tests/**/obj/
+*.user
+*.suo
+*.cache
+.vs/
+.vscode/
+
+# Runtime logs (keep directory via .gitkeep)
+logs/*.jsonl
+logs/*.log
+!logs/.gitkeep
+
+# OS files
+.DS_Store
+Thumbs.db
