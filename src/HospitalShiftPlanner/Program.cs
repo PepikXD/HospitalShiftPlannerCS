@@ -30,7 +30,16 @@ public class Program
             }
         }
 
-        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        try
+        {
+            return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("Chyba pri spousteni grafickeho rozhrani Avalonia:");
+            Console.Error.WriteLine(ex.ToString());
+            return 1;
+        }
     }
 
     public static AppBuilder BuildAvaloniaApp()
