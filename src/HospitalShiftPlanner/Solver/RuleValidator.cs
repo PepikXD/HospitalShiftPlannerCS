@@ -8,6 +8,7 @@ namespace HospitalShiftPlanner.Solver;
 public class SearchState
 {
     public int[]?[] SlotAssignments { get; }
+    public ushort[] SlotComboIndices { get; }
     public int[] TotalShifts { get; }
     public int[][] WeekShifts { get; }
     public int[][] WeekDayShifts { get; }
@@ -22,6 +23,7 @@ public class SearchState
     public SearchState(int totalSlots, int numDoctors, int numWeeks)
     {
         SlotAssignments = new int[totalSlots][];
+        SlotComboIndices = new ushort[totalSlots];
         TotalShifts = new int[numDoctors];
         WeekShifts = new int[numWeeks][];
         WeekDayShifts = new int[numWeeks][];
@@ -785,6 +787,7 @@ public class RuleValidator
 
     public UndoEntry[] ApplyCombo(SearchState state, int slotIdx, int comboIdx)
     {
+        state.SlotComboIndices[slotIdx] = (ushort)comboIdx;
         int[] combo = SlotCombos[slotIdx][comboIdx];
         int prefDelta = _hasAnyPreferences ? SlotComboPrefs[slotIdx][comboIdx] : 0;
         return ApplyComboRaw(state, slotIdx, combo, prefDelta);
@@ -1154,9 +1157,28 @@ public class RuleValidator
     }
 
     /// <summary>
+    /// Rekonstruuje objekt ScheduleResult z kompaktního pole indexů kombinací jednotlivých slotů.
+    /// </summary>
+    public ScheduleResult BuildScheduleResultFromComboIndices(ReadOnlySpan<ushort> comboIndices)
+    {
+        var slotAssignments = new int[TotalSlots][];
+        int prefScore = 0;
+        for (int slotIdx = 0; slotIdx < TotalSlots; slotIdx++)
+        {
+            int comboIdx = comboIndices[slotIdx];
+            slotAssignments[slotIdx] = SlotCombos[slotIdx][comboIdx];
+            if (_hasAnyPreferences)
+            {
+                prefScore += SlotComboPrefs[slotIdx][comboIdx];
+            }
+        }
+        return BuildScheduleResult(slotAssignments, prefScore);
+    }
+
+    /// <summary>
     /// Spočítá platná obsazení posledního slotu přímo bez rekurze do listů.
     /// </summary>
-    private int CountLastSlot(SearchState state, int slotIdx)
+    private int CountLastSlot(SearchState state, int slotIdx, Action<ushort[], int>? onCompactSolution)
     {
         int day = SlotDays[slotIdx];
         bool isNight = SlotIsNight[slotIdx];
@@ -1238,6 +1260,7 @@ public class RuleValidator
                 }
                 if (MaxTotal[d].HasValue && totalShifts[d] + 1 > MaxTotal[d]!.Value) continue;
                 if (MaxWeek[d].HasValue && weekShiftsW[d] + 1 > MaxWeek[d]!.Value) continue;
+                onCompactSolution?.Invoke(state.SlotComboIndices, i);
                 count++;
             }
             return count;
@@ -1247,7 +1270,11 @@ public class RuleValidator
         {
             var combo = combos[i];
             if (mustDocs.Count > 0 && !mustDocs.All(m => combo.Contains(m))) continue;
-            if (CanPlaceCombo(state, slotIdx, combo)) count++;
+            if (CanPlaceCombo(state, slotIdx, combo))
+            {
+                onCompactSolution?.Invoke(state.SlotComboIndices, i);
+                count++;
+            }
         }
         return count;
     }
@@ -1261,7 +1288,8 @@ public class RuleValidator
         Func<SearchState, bool> onSolution,
         Func<long, bool>? onNodeVisited = null,
         Func<int, bool>? onBatchFound = null,
-        Func<bool>? isCountingOnly = null)
+        Func<bool>? isCountingOnly = null,
+        Action<ushort[], int>? onCompactSolution = null)
     {
         if (HasStructuralImpossibility()) return 0;
 
@@ -1275,7 +1303,7 @@ public class RuleValidator
             if (!CanFinishFrom(state, slotIdx)) return state.ExploredCount;
         }
 
-        DfsSearch(state, nextSlot, onSolution, onNodeVisited, onBatchFound, isCountingOnly);
+        DfsSearch(state, nextSlot, onSolution, onNodeVisited, onBatchFound, isCountingOnly, onCompactSolution);
         return state.ExploredCount;
     }
 
@@ -1285,7 +1313,8 @@ public class RuleValidator
         Func<SearchState, bool> onSolution,
         Func<long, bool>? onNodeVisited,
         Func<int, bool>? onBatchFound,
-        Func<bool>? isCountingOnly)
+        Func<bool>? isCountingOnly,
+        Action<ushort[], int>? onCompactSolution)
     {
         state.ExploredCount++;
         if (onNodeVisited != null && (state.ExploredCount == 1 || (state.ExploredCount & 2047) == 0))
@@ -1305,7 +1334,7 @@ public class RuleValidator
         bool countingOnly = isCountingOnly != null && isCountingOnly();
         if (countingOnly && slotIdx == TotalSlots - 1)
         {
-            int cnt = CountLastSlot(state, slotIdx);
+            int cnt = CountLastSlot(state, slotIdx, onCompactSolution);
             if (cnt > 0 && onBatchFound != null)
             {
                 return onBatchFound(cnt);
@@ -1324,7 +1353,7 @@ public class RuleValidator
                 bool keepGoing = true;
                 if (CanFinishFrom(state, slotIdx))
                 {
-                    keepGoing = DfsSearch(state, slotIdx + 1, onSolution, onNodeVisited, onBatchFound, isCountingOnly);
+                    keepGoing = DfsSearch(state, slotIdx + 1, onSolution, onNodeVisited, onBatchFound, isCountingOnly, onCompactSolution);
                 }
                 UndoCombo(state, slotIdx, prefDelta, saved);
                 if (!keepGoing) return false;
@@ -1332,7 +1361,7 @@ public class RuleValidator
             return true;
         }
 
-        return DfsUnlimitedSlot(state, slotIdx, onSolution, onNodeVisited, onBatchFound, isCountingOnly);
+        return DfsUnlimitedSlot(state, slotIdx, onSolution, onNodeVisited, onBatchFound, isCountingOnly, onCompactSolution);
     }
 
     private bool DfsUnlimitedSlot(
@@ -1341,7 +1370,8 @@ public class RuleValidator
         Func<SearchState, bool> onSolution,
         Func<long, bool>? onNodeVisited,
         Func<int, bool>? onBatchFound,
-        Func<bool>? isCountingOnly)
+        Func<bool>? isCountingOnly,
+        Action<ushort[], int>? onCompactSolution)
     {
         var combos = SlotCombos[slotIdx];
         var prefs = SlotComboPrefs[slotIdx];
@@ -1356,6 +1386,7 @@ public class RuleValidator
         var totalShifts = state.TotalShifts;
         var weekShiftsW = state.WeekShifts[w];
         var slotAssignments = state.SlotAssignments;
+        var slotComboIndices = state.SlotComboIndices;
 
         // Rychlá cesta pro směny s jedním lékařem bez alokace pole UndoEntry[].
         if (combos.Length > 0 && combos[0].Length == 1)
@@ -1401,6 +1432,7 @@ public class RuleValidator
                 int prefDelta = _hasAnyPreferences ? prefs[i] : 0;
 
                 slotAssignments[slotIdx] = combo;
+                slotComboIndices[slotIdx] = (ushort)i;
                 totalShifts[d]++;
                 weekShiftsW[d]++;
                 shiftTypeArr[d]++;
@@ -1425,7 +1457,7 @@ public class RuleValidator
                 bool keepGoing = true;
                 if (CanFinishFrom(state, slotIdx))
                 {
-                    keepGoing = DfsSearch(state, slotIdx + 1, onSolution, onNodeVisited, onBatchFound, isCountingOnly);
+                    keepGoing = DfsSearch(state, slotIdx + 1, onSolution, onNodeVisited, onBatchFound, isCountingOnly, onCompactSolution);
                 }
 
                 slotAssignments[slotIdx] = null;
@@ -1448,12 +1480,13 @@ public class RuleValidator
             var combo = combos[i];
             if (!CanPlaceCombo(state, slotIdx, combo)) continue;
 
+            slotComboIndices[slotIdx] = (ushort)i;
             int prefDelta = _hasAnyPreferences ? prefs[i] : 0;
             var saved = ApplyComboRaw(state, slotIdx, combo, prefDelta);
             bool keepGoing = true;
             if (CanFinishFrom(state, slotIdx))
             {
-                keepGoing = DfsSearch(state, slotIdx + 1, onSolution, onNodeVisited, onBatchFound, isCountingOnly);
+                keepGoing = DfsSearch(state, slotIdx + 1, onSolution, onNodeVisited, onBatchFound, isCountingOnly, onCompactSolution);
             }
             UndoCombo(state, slotIdx, prefDelta, saved);
             if (!keepGoing) return false;

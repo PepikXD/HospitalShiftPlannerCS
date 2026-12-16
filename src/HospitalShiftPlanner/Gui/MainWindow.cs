@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
@@ -59,12 +60,14 @@ public class MainWindow : Window
     private HospitalConfig _config;
     private List<(string Label, string FullPath)> _scenarios = new();
     private int _selectedDoctorIdx;
+    private bool _suppressScenarioSync;
     private bool _suppressDoctorSync;
     private bool _suppressLogSync;
 
     private List<ScheduleResult> _results = new();
+    private long _browsableCount;
     private long _totalFoundCount;
-    private int _currentResultIdx;
+    private long _currentResultIdx;
     private bool _awaitingCompletion;
 
     // Horní stavový řádek a záložky
@@ -133,6 +136,7 @@ public class MainWindow : Window
 
     // Karta 3: Nalezené rozpisy
     private readonly TextBlock _resNavLabel = new() { Text = "Rozpis 0 z 0", FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBox _tbJumpResult = new() { Width = 105, Watermark = "Číslo #" };
     private readonly TextBlock _resScoreLabel = new() { Text = "Skóre preferencí: -", VerticalAlignment = VerticalAlignment.Center };
     private readonly StackPanel _resCalendarPanel = new() { Spacing = 2 };
     private readonly StackPanel _resWorkloadPanel = new() { Spacing = 2 };
@@ -280,8 +284,13 @@ public class MainWindow : Window
 
     private Control BuildSetupTab()
     {
-        var btnLoadScenario = new Button { Content = "Načíst scénář" };
-        btnLoadScenario.Click += (_, _) => LoadSelectedScenario();
+        _scenarioCombo.SelectionChanged += (_, e) =>
+        {
+            if (ReferenceEquals(e.Source, _scenarioCombo) && !_suppressScenarioSync)
+            {
+                LoadSelectedScenario();
+            }
+        };
 
         var btnOpenJson = new Button { Content = "Načíst JSON..." };
         btnOpenJson.Click += async (_, _) => await OpenConfigJsonAsync();
@@ -302,7 +311,6 @@ public class MainWindow : Window
             {
                 new TextBlock { Text = "Scénář:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) },
                 _scenarioCombo,
-                btnLoadScenario,
                 btnOpenJson,
                 btnSaveJson,
                 btnValidate,
@@ -547,13 +555,35 @@ public class MainWindow : Window
     private Control BuildResultsTab()
     {
         var btnFirst = new Button { Content = "<<" };
-        btnFirst.Click += (_, _) => { _currentResultIdx = 0; RenderCurrentResult(); };
+        btnFirst.Click += (_, _) => { if (_browsableCount > 0) { _currentResultIdx = 0; RenderCurrentResult(); } };
         var btnPrev = new Button { Content = "<" };
         btnPrev.Click += (_, _) => { if (_currentResultIdx > 0) { _currentResultIdx--; RenderCurrentResult(); } };
         var btnNext = new Button { Content = ">" };
-        btnNext.Click += (_, _) => { if (_currentResultIdx < _results.Count - 1) { _currentResultIdx++; RenderCurrentResult(); } };
+        btnNext.Click += (_, _) => { if (_currentResultIdx < _browsableCount - 1) { _currentResultIdx++; RenderCurrentResult(); } };
         var btnLast = new Button { Content = ">>" };
-        btnLast.Click += (_, _) => { if (_results.Count > 0) { _currentResultIdx = _results.Count - 1; RenderCurrentResult(); } };
+        btnLast.Click += (_, _) => { if (_browsableCount > 0) { _currentResultIdx = _browsableCount - 1; RenderCurrentResult(); } };
+
+        void JumpToTypedResult()
+        {
+            if (_browsableCount <= 0) return;
+            string cleaned = (_tbJumpResult.Text ?? "").Replace(" ", "").Replace("\u00A0", "").Replace(",", "").Trim();
+            if (long.TryParse(cleaned, out long num))
+            {
+                _currentResultIdx = Math.Clamp(num - 1, 0, _browsableCount - 1);
+                RenderCurrentResult();
+            }
+        }
+
+        var btnJump = new Button { Content = "Přejít" };
+        btnJump.Click += (_, _) => JumpToTypedResult();
+        _tbJumpResult.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter)
+            {
+                JumpToTypedResult();
+                e.Handled = true;
+            }
+        };
 
         var btnRefresh = new Button { Content = "Načíst výsledky" };
         btnRefresh.Click += (_, _) => RefreshResultsFromEngine();
@@ -562,7 +592,24 @@ public class MainWindow : Window
         var btnExportJson = new Button { Content = "Exportovat JSON..." };
         btnExportJson.Click += async (_, _) => await ExportResultsJsonAsync();
 
-        var navRow = new WrapPanel { Children = { btnFirst, btnPrev, _resNavLabel, btnNext, btnLast, _resScoreLabel, btnRefresh, btnExportHtml, btnExportJson } };
+        var navRow = new WrapPanel
+        {
+            Children =
+            {
+                btnFirst,
+                btnPrev,
+                _resNavLabel,
+                btnNext,
+                btnLast,
+                new TextBlock { Text = "Přejít na #:", VerticalAlignment = VerticalAlignment.Center },
+                _tbJumpResult,
+                btnJump,
+                _resScoreLabel,
+                btnRefresh,
+                btnExportHtml,
+                btnExportJson,
+            }
+        };
         foreach (Control c in navRow.Children) c.Margin = new Thickness(0, 0, 8, 4);
 
         var split = new Grid
@@ -673,8 +720,20 @@ public class MainWindow : Window
             _scenarios.Add(("Výchozí konfigurace", _defaultConfigPath));
         }
 
-        _scenarioCombo.ItemsSource = _scenarios.Select(s => s.Label).ToList();
-        if (_scenarios.Count > 0) _scenarioCombo.SelectedIndex = 0;
+        _suppressScenarioSync = true;
+        try
+        {
+            _scenarioCombo.ItemsSource = _scenarios.Select(s => s.Label).ToList();
+            if (_scenarios.Count > 0)
+            {
+                int defaultIdx = _scenarios.FindIndex(s => string.Equals(s.FullPath, _defaultConfigPath, StringComparison.OrdinalIgnoreCase));
+                _scenarioCombo.SelectedIndex = defaultIdx >= 0 ? defaultIdx : 0;
+            }
+        }
+        finally
+        {
+            _suppressScenarioSync = false;
+        }
     }
 
     private void LoadSelectedScenario()
@@ -1161,8 +1220,9 @@ public class MainWindow : Window
     {
         var st = _engine.GetStatus();
         _results = _engine.GetResults();
-        _totalFoundCount = Math.Max(st.FoundCount, _results.Count);
-        if (_currentResultIdx >= _results.Count) _currentResultIdx = 0;
+        _browsableCount = _engine.GetBrowsableResultCount();
+        _totalFoundCount = Math.Max(st.FoundCount, _browsableCount);
+        if (_currentResultIdx >= _browsableCount) _currentResultIdx = 0;
         RenderCurrentResult();
     }
 
@@ -1171,17 +1231,27 @@ public class MainWindow : Window
         _resCalendarPanel.Children.Clear();
         _resWorkloadPanel.Children.Clear();
 
-        if (_results.Count == 0)
+        if (_browsableCount <= 0)
         {
             _resNavLabel.Text = _totalFoundCount > 0 ? $"Nalezeno celkem: {_totalFoundCount:N0}" : "Rozpis 0 z 0";
+            _resScoreLabel.Text = "Skóre preferencí: -";
+            _tbJumpResult.Text = "";
+            return;
+        }
+
+        _currentResultIdx = Math.Clamp(_currentResultIdx, 0, _browsableCount - 1);
+        var res = _engine.GetResultAt(_currentResultIdx);
+        if (res == null)
+        {
+            _resNavLabel.Text = "Rozpis 0 z 0";
             _resScoreLabel.Text = "Skóre preferencí: -";
             return;
         }
 
-        var res = _results[_currentResultIdx];
-        _resNavLabel.Text = _totalFoundCount > _results.Count
-            ? $"Rozpis {_currentResultIdx + 1} z {_results.Count} uložených (celkem: {_totalFoundCount:N0})"
-            : $"Rozpis {_currentResultIdx + 1} z {_results.Count}";
+        _resNavLabel.Text = _totalFoundCount > _browsableCount
+            ? $"Rozpis {_currentResultIdx + 1:N0} z {_browsableCount:N0} dostupných (celkem: {_totalFoundCount:N0})"
+            : $"Rozpis {_currentResultIdx + 1:N0} z {_browsableCount:N0}";
+        _tbJumpResult.Text = (_currentResultIdx + 1).ToString();
         _resScoreLabel.Text = $"Skóre preferencí: {res.PreferenceScore}";
 
         _resCalendarPanel.Children.Add(MakeTableRow(new[] { "Den", "Den v týdnu", "Denní (12h)", "Noční (12h)" }, isHeader: true));

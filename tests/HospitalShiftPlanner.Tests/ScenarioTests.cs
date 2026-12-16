@@ -221,18 +221,45 @@ public static class ScenarioTests
             AssertEx.Equal(200, res4d.Select(ScheduleSignature).Distinct().Count());
             foreach (var r in res4d) AssertValidSchedule(cfg4d, r);
 
-            // Full 7-day VT2 UNLIMITED (4,066,278 schedules in < 2s!)
+            // Full 7-day VT2 UNLIMITED (4,066,278 schedules in < 2s, all browsable via compact storage!)
             var sw = Stopwatch.StartNew();
-            var (stFull, resFull) = RunEngineUntilDone(fullConfig, logsDir, timeoutSeconds: 5.0);
+            using var engineFull = new SchedulerEngine(logsDir);
+            engineFull.Start(fullConfig);
+            EngineStatus stFull;
+            var deadline = DateTime.UtcNow.AddSeconds(5.0);
+            while (true)
+            {
+                stFull = engineFull.GetStatus();
+                if (stFull.State is not ("RUNNING" or "PAUSED")) break;
+                if (DateTime.UtcNow > deadline)
+                {
+                    engineFull.ShutdownImmediately();
+                    throw new Exception("Vypršel čas čekání na dokončení VT2.");
+                }
+                Thread.Sleep(25);
+            }
             sw.Stop();
+
+            var resFull = engineFull.GetResults();
+            long browsableFull = engineFull.GetBrowsableResultCount();
             var (singleFull, _) = SchedulerEngine.SolveSingleProcess(fullConfig);
             AssertEx.Less(sw.Elapsed.TotalSeconds, 3.0, $"VT2 trval příliš dlouho: {sw.Elapsed.TotalSeconds:F2} s");
             AssertEx.Equal("FINISHED", stFull.State);
             AssertEx.Equal(4066278L, singleFull);
             AssertEx.Equal(4066278L, stFull.FoundCount);
+            AssertEx.Equal(4066278L, browsableFull);
             AssertEx.Equal(200, resFull.Count);
             AssertEx.Equal(200, resFull.Select(ScheduleSignature).Distinct().Count());
             foreach (var r in resFull) AssertValidSchedule(fullConfig, r);
+
+            foreach (long idx in new[] { 0L, 199L, 200L, 2_000_000L, 4_066_277L })
+            {
+                var fetched = engineFull.GetResultAt(idx);
+                AssertEx.True(fetched != null, $"GetResultAt({idx}) vrátil null");
+                AssertValidSchedule(fullConfig, fetched!);
+            }
+            AssertEx.True(engineFull.GetResultAt(-1) == null);
+            AssertEx.True(engineFull.GetResultAt(4_066_278L) == null);
         }
         finally { Directory.Delete(logsDir, true); }
     }

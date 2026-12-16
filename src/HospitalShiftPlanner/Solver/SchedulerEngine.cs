@@ -12,6 +12,8 @@ public class SchedulerEngine : IDisposable
 {
     public const int MaxStoredResults = 200;
     public const int BatchFlushSize = 4096;
+    private const int CompactChunkSize = 4096;
+    private const long MaxCompactBytes = 200L * 1024 * 1024;
 
     private readonly string? _logsDir;
     private readonly object _stateLock = new();
@@ -19,6 +21,12 @@ public class SchedulerEngine : IDisposable
     private string _state = "IDLE";
     private HospitalConfig? _lastConfig;
     private List<ScheduleResult> _results = new();
+    private List<(ushort[] Data, int Count)> _compactChunks = new();
+    private int _compactTotalSlots;
+    private int _directStoredCount;
+    private long _compactStoredCount;
+    private long _compactMaxSolutions;
+    private RuleValidator? _resultBuilderValidator;
     private List<string> _warnings = new();
     private string _errorMessage = string.Empty;
     private string _logFilePath = string.Empty;
@@ -135,6 +143,11 @@ public class SchedulerEngine : IDisposable
                 sync: false);
         }
 
+        int totalSlots = validator.TotalSlots;
+        long maxCompactSolutions = Math.Max(
+            MaxStoredResults,
+            MaxCompactBytes / (Math.Max(1, totalSlots) * sizeof(ushort)));
+
         bool limitAlreadyMet = isLimitMode && directSolutions.Count >= configCopy.SolutionLimit;
         if (prefixes.Count == 0 || limitAlreadyMet)
         {
@@ -145,6 +158,12 @@ public class SchedulerEngine : IDisposable
                 _lastConfig = configCopy;
                 _warnings = warnings;
                 _results = storedDirect;
+                _compactChunks = new List<(ushort[] Data, int Count)>();
+                _compactTotalSlots = totalSlots;
+                _directStoredCount = storedDirect.Count;
+                Interlocked.Exchange(ref _compactStoredCount, 0);
+                _compactMaxSolutions = maxCompactSolutions;
+                _resultBuilderValidator = validator;
                 _directFoundCount = directSolutions.Count;
                 _sharedFoundCount = directSolutions.Count;
                 _sharedStoredCount = storedDirect.Count;
@@ -197,6 +216,12 @@ public class SchedulerEngine : IDisposable
             _lastConfig = configCopy;
             _warnings = warnings;
             _results = new List<ScheduleResult>(storedDirect);
+            _compactChunks = new List<(ushort[] Data, int Count)>();
+            _compactTotalSlots = totalSlots;
+            _directStoredCount = storedDirect.Count;
+            Interlocked.Exchange(ref _compactStoredCount, 0);
+            _compactMaxSolutions = maxCompactSolutions;
+            _resultBuilderValidator = validator;
             _directFoundCount = directSolutions.Count;
             _sharedFoundCount = directSolutions.Count;
             _sharedStoredCount = storedDirect.Count;
@@ -282,6 +307,7 @@ public class SchedulerEngine : IDisposable
             sync: false);
 
         var validator = new RuleValidator(config.Clone());
+        int totalSlots = validator.TotalSlots;
         bool isLimitMode = config.SearchMode == ConfigConstants.ModeLimit;
         int solutionLimit = config.SolutionLimit;
         var token = stopCts.Token;
@@ -291,6 +317,97 @@ public class SchedulerEngine : IDisposable
         long localBatch = 0;
         bool storageFull = !isLimitMode && maxToStore <= 0;
         int currentTaskId = -1;
+
+        long compactMax = _compactMaxSolutions;
+        bool compactFull = totalSlots <= 0 || compactMax <= 0;
+        ushort[] compactChunk = compactFull ? Array.Empty<ushort>() : new ushort[CompactChunkSize * totalSlots];
+        int compactChunkCount = 0;
+
+        void FlushCompactChunk(bool shrinkPartial = false)
+        {
+            if (compactChunkCount <= 0) return;
+            bool allocateNew = false;
+            lock (_stateLock)
+            {
+                if (_runId == runId && _compactStoredCount < compactMax)
+                {
+                    int remaining = (int)Math.Min(compactChunkCount, compactMax - _compactStoredCount);
+                    if (remaining > 0)
+                    {
+                        ushort[] toStore;
+                        if (shrinkPartial && remaining < CompactChunkSize)
+                        {
+                            toStore = new ushort[remaining * totalSlots];
+                            Array.Copy(compactChunk, 0, toStore, 0, remaining * totalSlots);
+                        }
+                        else
+                        {
+                            toStore = compactChunk;
+                            allocateNew = true;
+                        }
+                        _compactChunks.Add((toStore, remaining));
+                        Interlocked.Add(ref _compactStoredCount, remaining);
+                        if (_compactStoredCount >= compactMax)
+                        {
+                            compactFull = true;
+                            allocateNew = false;
+                        }
+                    }
+                    else
+                    {
+                        compactFull = true;
+                    }
+                }
+                else
+                {
+                    compactFull = true;
+                }
+            }
+            compactChunkCount = 0;
+            if (allocateNew)
+            {
+                compactChunk = new ushort[CompactChunkSize * totalSlots];
+            }
+        }
+
+        void RecordCompactFull(ushort[] slotComboIndices)
+        {
+            if (compactFull) return;
+            if (Interlocked.Read(ref _compactStoredCount) >= compactMax)
+            {
+                compactFull = true;
+                return;
+            }
+            int offset = compactChunkCount * totalSlots;
+            slotComboIndices.AsSpan(0, totalSlots).CopyTo(compactChunk.AsSpan(offset));
+            compactChunkCount++;
+            if (compactChunkCount >= CompactChunkSize)
+            {
+                FlushCompactChunk(shrinkPartial: false);
+            }
+        }
+
+        void RecordCompactLast(ushort[] slotComboIndices, int lastComboIdx)
+        {
+            if (compactFull) return;
+            if (Interlocked.Read(ref _compactStoredCount) >= compactMax)
+            {
+                compactFull = true;
+                return;
+            }
+            int offset = compactChunkCount * totalSlots;
+            int prefixLen = totalSlots - 1;
+            if (prefixLen > 0)
+            {
+                slotComboIndices.AsSpan(0, prefixLen).CopyTo(compactChunk.AsSpan(offset));
+            }
+            compactChunk[offset + prefixLen] = (ushort)lastComboIdx;
+            compactChunkCount++;
+            if (compactChunkCount >= CompactChunkSize)
+            {
+                FlushCompactChunk(shrinkPartial: false);
+            }
+        }
 
         void FlushFoundBatch()
         {
@@ -308,11 +425,13 @@ public class SchedulerEngine : IDisposable
             if (token.IsCancellationRequested)
             {
                 FlushFoundBatch();
+                FlushCompactChunk(shrinkPartial: true);
                 return false;
             }
             if (!resumeEvent.IsSet)
             {
                 FlushFoundBatch();
+                FlushCompactChunk(shrinkPartial: true);
                 string prevState = workerSlot.State;
                 workerSlot.State = "PAUSED";
                 ActivityLogger.WriteEvent(
@@ -391,6 +510,7 @@ public class SchedulerEngine : IDisposable
                 {
                     if (!isLimitMode && storageFull)
                     {
+                        RecordCompactFull(st.SlotComboIndices);
                         localFoundTotal++;
                         localBatch++;
                         if (localBatch >= BatchFlushSize)
@@ -439,6 +559,8 @@ public class SchedulerEngine : IDisposable
                         }
                     }
 
+                    RecordCompactFull(st.SlotComboIndices);
+
                     if (shouldStore)
                     {
                         var result = validator.BuildScheduleResult(st.SlotAssignments, st.PrefScore);
@@ -475,7 +597,8 @@ public class SchedulerEngine : IDisposable
                         OnSolution,
                         onNodeVisited: OnNodeVisited,
                         onBatchFound: OnBatchFound,
-                        isCountingOnly: IsCountingOnly);
+                        isCountingOnly: IsCountingOnly,
+                        onCompactSolution: RecordCompactLast);
                 }
                 finally
                 {
@@ -529,6 +652,7 @@ public class SchedulerEngine : IDisposable
         catch (Exception ex)
         {
             FlushFoundBatch();
+            FlushCompactChunk(shrinkPartial: true);
             workerSlot.State = "STOPPED";
             ActivityLogger.WriteEvent(
                 logPath,
@@ -540,6 +664,7 @@ public class SchedulerEngine : IDisposable
         finally
         {
             FlushFoundBatch();
+            FlushCompactChunk(shrinkPartial: true);
         }
     }
 
@@ -823,6 +948,63 @@ public class SchedulerEngine : IDisposable
                 return _results.ToList();
             }
             return _results.Take(Math.Max(0, limit.Value)).ToList();
+        }
+    }
+
+    /// <summary>
+    /// Vrátí celkový počet rozpisů dostupných pro prohlížení (včetně kompaktně uložených).
+    /// </summary>
+    public long GetBrowsableResultCount()
+    {
+        lock (_stateLock)
+        {
+            long compactCount = Interlocked.Read(ref _compactStoredCount);
+            if (compactCount > 0)
+            {
+                return _directStoredCount + compactCount;
+            }
+            return _results.Count;
+        }
+    }
+
+    /// <summary>
+    /// Vrátí konkrétní rozpis na pozici <paramref name="index"/> (0-based) s rekonstrukcí na vyžádání.
+    /// </summary>
+    public ScheduleResult? GetResultAt(long index)
+    {
+        if (index < 0) return null;
+        lock (_stateLock)
+        {
+            long compactCount = Interlocked.Read(ref _compactStoredCount);
+            if (compactCount > 0 && _resultBuilderValidator != null && _compactTotalSlots > 0)
+            {
+                if (index < _directStoredCount && index < _results.Count)
+                {
+                    return _results[(int)index];
+                }
+
+                long remaining = index - _directStoredCount;
+                if (remaining >= 0 && remaining < compactCount)
+                {
+                    foreach (var (data, count) in _compactChunks)
+                    {
+                        if (remaining < count)
+                        {
+                            int offset = (int)remaining * _compactTotalSlots;
+                            return _resultBuilderValidator.BuildScheduleResultFromComboIndices(
+                                data.AsSpan(offset, _compactTotalSlots));
+                        }
+                        remaining -= count;
+                    }
+                }
+                return null;
+            }
+
+            if (index < _results.Count)
+            {
+                return _results[(int)index];
+            }
+            return null;
         }
     }
 
