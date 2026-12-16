@@ -1,5 +1,7 @@
 @echo off
 setlocal
+set DOTNET_NOLOGO=1
+set DOTNET_CLI_TELEMETRY_OPTOUT=1
 cd /d "%~dp0\.."
 
 where dotnet >nul 2>nul
@@ -10,11 +12,20 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo Spoustim Planovani smen v male nemocnici ^(C# / Avalonia UI^)...
+echo Pripravuji aplikaci ^(prvni spusteni stahuje balicky Avalonia UI a kompiluje, prosim pockejte^)...
+dotnet build src\HospitalShiftPlanner\HospitalShiftPlanner.csproj -c Release -v minimal
+if errorlevel 1 (
+    echo.
+    echo [CHYBA] Kompilace selhala ^(kod %ERRORLEVEL%^).
+    pause
+    exit /b %ERRORLEVEL%
+)
+
+echo Oteviram aplikaci Planovani smen v male nemocnici...
 if "%~1"=="" (
-    dotnet run --project src\HospitalShiftPlanner\HospitalShiftPlanner.csproj -c Release
+    dotnet run --project src\HospitalShiftPlanner\HospitalShiftPlanner.csproj -c Release --no-build
 ) else (
-    dotnet run --project src\HospitalShiftPlanner\HospitalShiftPlanner.csproj -c Release -- %*
+    dotnet run --project src\HospitalShiftPlanner\HospitalShiftPlanner.csproj -c Release --no-build -- %*
 )
 
 if errorlevel 1 (
