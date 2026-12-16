@@ -11,6 +11,7 @@ tests/**/obj/
 *.cache
 .vs/
 .vscode/
+.avalonia-build-tasks/
 
 # Runtime logs (keep directory via .gitkeep)
 logs/*.jsonl

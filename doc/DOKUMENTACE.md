@@ -1,4 +1,4 @@
-# Dokumentace projektu: Plánování směn v malé nemocnici (C# / .NET 8.0)
+# Dokumentace projektu: Plánování směn v malé nemocnici (C# / .NET 8.0 / Avalonia UI)
 
 ---
 
@@ -10,15 +10,15 @@
 | **Typ práce** | **Školní projekt** — předmět **Programové vybavení (PV)** |
 | **Škola** | Střední průmyslová škola elektrotechnická, Praha 2, Ječná 30 |
 | **Autor** | Štěpán Oberstein (`oberstein@spsejecna.cz`) |
-| **Použitá technologie** | **C# / .NET 8.0 LTS** (100% standardní knihovna + ASP.NET Core, 0 externích NuGet balíčků) |
-| **Uživatelské rozhraní** | Responzivní webové UI (HTML5 / CSS3 / JS) dostupné na libovolném zařízení + `--headless` CLI |
+| **Použitá technologie** | **C# / .NET 8.0 LTS** + **Avalonia UI 11** (Fluent theme) |
+| **Uživatelské rozhraní** | Nativní desktopové okno (Windows, Linux, macOS) + `--headless` CLI |
 | **Licence** | MIT Licence |
 
 ---
 
 ## 2. Architektura aplikace
 
-Architektura odděluje doménové modely, paralelní řešič, utility a webovou/konzolovou vrstvu:
+Architektura odděluje doménové modely, paralelní řešič, utility a nativní desktopovou/konzolovou vrstvu:
 
 1. **Datová vrstva (`src/HospitalShiftPlanner/Models/`)** — čisté C# modely (`Doctor`, `HospitalConfig`, `PairRule`, `QualificationRequirement`, `ScheduleResult`, `EngineStatus`) s JSON serializací `System.Text.Json` plně kompatibilní se všemi soubory `config/scenarios/*.json`.
 2. **Výpočetní vrstva (`src/HospitalShiftPlanner/Solver/`)**:
@@ -29,9 +29,9 @@ Architektura odděluje doménové modely, paralelní řešič, utility a webovou
    - `ConfigLoader` — načítání/ukládání konfigurací JSON a export výsledků do JSON i tisknutelného českého HTML.
    - `DoctorProfileStore` — dlouhodobá paměť profilů lékařů a týdenních vzorů dostupnosti (`data/doctor_profiles.json`).
    - `ActivityLogger` — odolný JSONL deník událostí se zápisem `Flush(flushToDisk: true)` a analyzátorem přerušených úloh po pádu.
-4. **Prezentační vrstva a CLI (`Program.cs`, `wwwroot/`)**:
-   - Konzolový režim `--headless <cesta.json>` pro dávkové spuštění bez prohlížeče.
-   - Lokální ASP.NET Core server (`http://localhost:5080`) se 4 responzivními kartami (`1. Zadání a lékaři`, `2. Výpočet a řízení`, `3. Nalezené rozpisy`, `4. Historie a analýza logů`), který funguje na Windows, Linuxu, macOS, tabletech i telefonech.
+4. **Prezentační vrstva a CLI (`Program.cs`, `Gui/`)**:
+   - `Gui/App.cs` a `Gui/MainWindow.cs` — nativní multiplatformní desktopové okno v **Avalonia UI** se 4 záložkami (`1. Zadání a lékaři`, `2. Výpočet a řízení`, `3. Nalezené rozpisy`, `4. Historie a analýza logů`), neblokující obnovou stavu přes `DispatcherTimer` (200 ms), nativními dialogy `StorageProvider` a čistým ukončením workerů při zavření okna.
+   - Konzolový režim `--headless <cesta.json>` pro dávkové spuštění bez grafického okna.
 
 ---
 
@@ -64,10 +64,10 @@ HospitalShiftPlannerCS/
 ├── src/HospitalShiftPlanner/
 │   ├── HospitalShiftPlanner.csproj
 │   ├── Program.cs
+│   ├── Gui/ (App.cs, MainWindow.cs)
 │   ├── Models/ (Doctor.cs, HospitalConfig.cs, ScheduleResult.cs)
 │   ├── Solver/ (RuleValidator.cs, PrefixGenerator.cs, SchedulerEngine.cs)
-│   ├── Utils/ (ActivityLogger.cs, ConfigLoader.cs, DoctorProfileStore.cs)
-│   └── wwwroot/ (index.html, styles.css, app.js)
+│   └── Utils/ (ActivityLogger.cs, ConfigLoader.cs, DoctorProfileStore.cs)
 └── tests/HospitalShiftPlanner.Tests/
     ├── HospitalShiftPlanner.Tests.csproj
     ├── Program.cs
@@ -80,12 +80,12 @@ HospitalShiftPlannerCS/
 ## 5. Spuštění a testování
 
 ```bash
-# Webové rozhraní (otevře http://localhost:5080)
+# Nativní desktopová aplikace (Windows, Linux, macOS)
 ./bin/run.sh
 
 # Konzolový režim
 dotnet run --project src/HospitalShiftPlanner -c Release -- --headless config/scenarios/vt2_dostupnost.json
 
-# Automatická testovací sada (14 testů, 0 NuGet závislostí)
+# Automatická testovací sada (14 testů)
 ./bin/run_tests.sh
 ```

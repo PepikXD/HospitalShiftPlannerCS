@@ -1,9 +1,9 @@
 # Plánování směn v malé nemocnici (HospitalShiftPlannerCS)
 
-Multiplatformní webová i konzolová aplikace v jazyce **C# (.NET 8.0)** pro paralelní generování a ověřování rozpisů 12hodinových lékařských služeb (denní a noční směny). Díky vestavěnému responzivnímu webovému rozhraní (ASP.NET Core) funguje na **jakémkoliv zařízení** (Windows, Linux, macOS, tablet i mobilní prohlížeč).
+Nativní multiplatformní desktopová i konzolová aplikace v jazyce **C# (.NET 8.0)** s grafickým rozhraním **Avalonia UI** pro paralelní generování a ověřování rozpisů 12hodinových lékařských služeb (denní a noční směny). Okno aplikace běží přímo nativně na **Windows, Linuxu i macOS** (bez prohlížeče a bez lokálního webového serveru).
 
 > **Školní projekt** — předmět Programové vybavení (PV), Střední průmyslová škola elektrotechnická, Praha 2, Ječná 30.  
-> **Autor:** Štěpán Oberstein (`oberstein@spsejecna.cz`) | **Technologie:** C# / .NET 8.0 LTS (0 externích NuGet balíčků)
+> **Autor:** Štěpán Oberstein (`oberstein@spsejecna.cz`) | **Technologie:** C# / .NET 8.0 LTS + Avalonia UI 11
 
 Kompletní technická a uživatelská dokumentace je v souboru **[doc/DOKUMENTACE.md](doc/DOKUMENTACE.md)**.
 
@@ -11,8 +11,7 @@ Kompletní technická a uživatelská dokumentace je v souboru **[doc/DOKUMENTAC
 
 ## Klíčové vlastnosti
 
-- **100% standardní knihovna .NET 8.0 (`Microsoft.NET.Sdk.Web`)** — nulové externí NuGet závislosti; ihned sestavitelné a spustitelné i offline na školních stanicích.
-- **Funguje na každém zařízení** — lokální webové rozhraní dostupné z libovolného prohlížeče (`http://localhost:5080`) plus dávkový konzolový režim `--headless`.
+- **Nativní multiplatformní GUI (Avalonia UI 11)** — okno aplikace se 4 záložkami (`1. Zadání a lékaři`, `2. Výpočet a řízení`, `3. Nalezené rozpisy`, `4. Historie a analýza logů`), klikací barevnou mřížkou `Den × Směna`, nativními dialogy pro otevírání/ukládání souborů a konzolovým režimem `--headless`.
 - **Skutečně paralelní vícevláknový řešič (`SchedulerEngine`)** — Producer-Consumer fronta disjunktních prefixů (`ConcurrentQueue`), živé řízení běhu (`Pozastavit`, `Obnovit`, `Restartovat`, `Zastavit`), režimy `BEZ OMEZENÍ`, `LIMIT N` a `TIMEOUT X (s)`.
 - **Čitelný a rychlý backtracking (`RuleValidator`)** — přehledný rekurzivní DFS bez složitých bitmask/DP struktur s přímým sčítáním posledního slotu; scénář **VT2** (4 066 278 rozpisů) vyřeší v C# pod 1 sekundu.
 - **Dlouhodobá paměť profilů lékařů (`DoctorProfileStore`)** — ukládání atestací, limitů a týdenních vzorů dostupnosti do `data/doctor_profiles.json`.
@@ -22,19 +21,17 @@ Kompletní technická a uživatelská dokumentace je v souboru **[doc/DOKUMENTAC
 
 ## Požadavky a spuštění
 
-Vyžaduje pouze **.NET 8.0 SDK** (nebo novější):
+Vyžaduje **.NET 8.0 SDK** (nebo novější):
 
 ```bash
 dotnet --version
 ```
 
-### Spuštění webového rozhraní (libovolné zařízení)
+### Spuštění nativní desktopové aplikace
 
 - **Windows:** `bin\run.bat`
 - **Linux / macOS:** `./bin/run.sh`
 - **Přímo:** `dotnet run --project src/HospitalShiftPlanner -c Release`
-
-Aplikace se spustí na `http://localhost:5080` (port lze změnit parametrem `--port <číslo>`).
 
 ### Konzolový režim (`--headless`)
 
