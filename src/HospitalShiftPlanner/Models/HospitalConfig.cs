@@ -226,6 +226,8 @@ public class HospitalConfig
     [JsonPropertyName("timeout_seconds")]
     public double TimeoutSeconds { get; set; } = 10.0;
 
+    public static int MachineMaxWorkers => Math.Max(1, Environment.ProcessorCount);
+
     public void Normalize()
     {
         HospitalName = string.IsNullOrWhiteSpace(HospitalName) ? "Nemocniční oddělení" : HospitalName.Trim();
@@ -233,6 +235,10 @@ public class HospitalConfig
         if (WorkerCount < 1)
         {
             WorkerCount = 1;
+        }
+        else if (WorkerCount > MachineMaxWorkers)
+        {
+            WorkerCount = MachineMaxWorkers;
         }
 
         SearchMode = string.IsNullOrWhiteSpace(SearchMode) ? ConfigConstants.ModeLimit : SearchMode.Trim().ToUpperInvariant();

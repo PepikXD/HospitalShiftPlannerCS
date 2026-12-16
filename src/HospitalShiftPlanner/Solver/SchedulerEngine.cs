@@ -278,7 +278,8 @@ public class SchedulerEngine : IDisposable
             logLock,
             "WORKER_STARTED",
             actorName,
-            new Dictionary<string, object?> { ["worker_id"] = workerId });
+            new Dictionary<string, object?> { ["worker_id"] = workerId },
+            sync: false);
 
         var validator = new RuleValidator(config.Clone());
         bool isLimitMode = config.SearchMode == ConfigConstants.ModeLimit;
@@ -354,7 +355,8 @@ public class SchedulerEngine : IDisposable
                     logLock,
                     "TASK_CLAIMED",
                     actorName,
-                    new Dictionary<string, object?> { ["task_id"] = task.TaskId, ["next_slot"] = task.NextSlot });
+                    new Dictionary<string, object?> { ["task_id"] = task.TaskId, ["next_slot"] = task.NextSlot },
+                    sync: false);
 
                 bool OnNodeVisited(long taskNodes)
                 {
@@ -494,7 +496,8 @@ public class SchedulerEngine : IDisposable
                         ["explored_branches"] = taskExplored,
                         ["worker_found_total"] = localFoundTotal,
                         ["stopped_early"] = token.IsCancellationRequested,
-                    });
+                    },
+                    sync: false);
 
                 lock (counterLock)
                 {
@@ -520,7 +523,8 @@ public class SchedulerEngine : IDisposable
                     ["final_state"] = finalState,
                     ["found_total"] = localFoundTotal,
                     ["explored_branches"] = localExploredBase,
-                });
+                },
+                sync: false);
         }
         catch (Exception ex)
         {

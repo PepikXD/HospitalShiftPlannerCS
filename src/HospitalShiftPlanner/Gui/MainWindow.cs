@@ -472,11 +472,18 @@ public class MainWindow : Window
         _btnRestart.Click += (_, _) => RestartSolver();
         _btnStop.Click += (_, _) => { _engine.Stop(); RefreshStatusOnce(); SetStatus("Výpočet zastaven."); };
 
+        int maxWorkers = HospitalConfig.MachineMaxWorkers;
+        _tbWorkers.LostFocus += (_, _) =>
+        {
+            int clamped = Math.Clamp(ParseInt(_tbWorkers.Text, Math.Min(4, maxWorkers)), 1, maxWorkers);
+            _tbWorkers.Text = clamped.ToString();
+        };
+
         var paramRow = new WrapPanel
         {
             Children =
             {
-                new TextBlock { Text = "Počet worker vláken:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) },
+                new TextBlock { Text = $"Počet worker vláken (1–{maxWorkers} dle CPU):", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) },
                 _tbWorkers,
                 new TextBlock { Text = "Režim hledání:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 6, 0) },
                 _cbSearchMode,
@@ -512,7 +519,7 @@ public class MainWindow : Window
                     MakeCard("Parametry a řízení paralelního výpočtu", new StackPanel { Spacing = 8, Children = { paramRow, ctrlRow } }),
                     MakeCard("Předběžná kontrola a varování", _execWarningsBox),
                     MakeCard("Živý přehled výpočtu", metricsGrid),
-                    MakeCard("Stav worker vláken", new ScrollViewer { MaxHeight = 260, Content = _workersTablePanel }),
+                    MakeCard("Stav worker vláken", _workersTablePanel),
                 }
             }
         };
@@ -746,7 +753,9 @@ public class MainWindow : Window
         _config.MaxOneShiftPerDay = _chkMaxOne.IsChecked ?? true;
         _config.ForbidDayAfterNight = _chkForbidDan.IsChecked ?? true;
 
-        _config.WorkerCount = Math.Clamp(ParseInt(_tbWorkers.Text, 4), 1, 32);
+        int maxWorkers = HospitalConfig.MachineMaxWorkers;
+        _config.WorkerCount = Math.Clamp(ParseInt(_tbWorkers.Text, Math.Min(4, maxWorkers)), 1, maxWorkers);
+        _tbWorkers.Text = _config.WorkerCount.ToString();
         _config.SearchMode = _cbSearchMode.SelectedIndex switch
         {
             0 => ConfigConstants.ModeUnlimited,
