@@ -211,7 +211,16 @@ public static class ActivityLogger
             throw new FileNotFoundException($"Soubor deníku událostí nebyl nalezen: {filePath}");
         }
 
-        var rawLines = File.ReadAllLines(filePath, Encoding.UTF8);
+        var rawLines = new List<string>();
+        using (var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        using (var sr = new StreamReader(fs, Encoding.UTF8))
+        {
+            string? line;
+            while ((line = sr.ReadLine()) != null)
+            {
+                rawLines.Add(line);
+            }
+        }
         var nonEmptyLines = rawLines.Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
 
         var result = new LogAnalysisResult

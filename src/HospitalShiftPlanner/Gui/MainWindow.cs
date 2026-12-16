@@ -60,6 +60,7 @@ public class MainWindow : Window
     private List<(string Label, string FullPath)> _scenarios = new();
     private int _selectedDoctorIdx;
     private bool _suppressDoctorSync;
+    private bool _suppressLogSync;
 
     private List<ScheduleResult> _results = new();
     private long _totalFoundCount;
@@ -232,8 +233,9 @@ public class MainWindow : Window
         _tabs.Items.Add(new TabItem { Header = "2. Výpočet a řízení", Content = BuildExecutionTab() });
         _tabs.Items.Add(new TabItem { Header = "3. Nalezené rozpisy", Content = BuildResultsTab() });
         _tabs.Items.Add(new TabItem { Header = "4. Historie a analýza logů", Content = BuildLogsTab() });
-        _tabs.SelectionChanged += (_, _) =>
+        _tabs.SelectionChanged += (_, e) =>
         {
+            if (!ReferenceEquals(e.Source, _tabs)) return;
             if (_tabs.SelectedIndex == 2) RefreshResultsFromEngine();
             if (_tabs.SelectedIndex == 3) RefreshLogList();
         };
@@ -592,6 +594,13 @@ public class MainWindow : Window
         btnAnalyze.Click += (_, _) => AnalyzeSelectedLog();
         var btnRefresh = new Button { Content = "Obnovit seznam" };
         btnRefresh.Click += (_, _) => RefreshLogList();
+        _logFilesCombo.SelectionChanged += (_, e) =>
+        {
+            if (ReferenceEquals(e.Source, _logFilesCombo) && !_suppressLogSync)
+            {
+                AnalyzeSelectedLog();
+            }
+        };
 
         var bar = new WrapPanel { Children = { new TextBlock { Text = "Deník běhu:", VerticalAlignment = VerticalAlignment.Center }, _logFilesCombo, btnAnalyze, btnRefresh } };
         foreach (Control c in bar.Children) c.Margin = new Thickness(0, 0, 8, 4);
@@ -1206,11 +1215,33 @@ public class MainWindow : Window
 
     private void RefreshLogList()
     {
-        var files = ActivityLogger.ListLogFiles(_logsDir).Select(Path.GetFileName).Where(n => n != null).Cast<string>().ToList();
-        _logFilesCombo.ItemsSource = files;
-        if (files.Count > 0)
+        _suppressLogSync = true;
+        try
         {
-            _logFilesCombo.SelectedIndex = 0;
+            string? previous = _logFilesCombo.SelectedItem?.ToString();
+            var files = ActivityLogger.ListLogFiles(_logsDir)
+                .Select(Path.GetFileName)
+                .Where(n => n != null)
+                .Cast<string>()
+                .ToList();
+            _logFilesCombo.ItemsSource = files;
+            if (files.Count > 0)
+            {
+                int prevIdx = previous != null ? files.IndexOf(previous) : -1;
+                _logFilesCombo.SelectedIndex = prevIdx >= 0 ? prevIdx : 0;
+            }
+            else
+            {
+                _logFilesCombo.SelectedIndex = -1;
+            }
+        }
+        finally
+        {
+            _suppressLogSync = false;
+        }
+
+        if (_logFilesCombo.SelectedIndex >= 0)
+        {
             AnalyzeSelectedLog();
         }
     }
@@ -1222,7 +1253,20 @@ public class MainWindow : Window
         string fullPath = Path.Combine(_logsDir, Path.GetFileName(file));
         if (!File.Exists(fullPath)) return;
 
-        var a = ActivityLogger.AnalyzeLogFile(fullPath);
+        LogAnalysisResult a;
+        try
+        {
+            a = ActivityLogger.AnalyzeLogFile(fullPath);
+        }
+        catch (Exception ex)
+        {
+            _logBanner.IsVisible = true;
+            _logBanner.Background = BrushUnavailBg;
+            _logBannerText.Foreground = BrushUnavailFg;
+            _logBannerText.Text = $"Nepodařilo se načíst log '{file}': {ex.Message}";
+            return;
+        }
+
         _logBanner.IsVisible = true;
         if (a.IsCrashSuspected)
         {
